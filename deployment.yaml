@@ -1,0 +1,232 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-test-app
+  namespace: default
+  labels:
+    app: ai-test
+    version: v1.0.0
+    component: backend
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: ai-test
+  template:
+    metadata:
+      labels:
+        app: ai-test
+        version: v1.0.0
+    spec:
+      containers:
+      - name: ai-test-backend
+        image: ai-test:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 3000
+          name: http
+          protocol: TCP
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: PORT
+          value: "3000"
+        - name: LOG_LEVEL
+          value: "info"
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: ai-test-secrets
+              key: database-url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: ai-test-secrets
+              key: redis-url
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ai-test-secrets
+              key: openai-api-key
+        - name: ETH_RPC_URL
+          valueFrom:
+            secretKeyRef:
+              name: ai-test-secrets
+              key: eth-rpc-url
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: ai-test-secrets
+              key: jwt-secret
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 3000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        volumeMounts:
+        - name: config-volume
+          mountPath: /app/config
+          readOnly: true
+        - name: logs-volume
+          mountPath: /app/logs
+      volumes:
+      - name: config-volume
+        configMap:
+          name: ai-test-config
+      - name: logs-volume
+        emptyDir: {}
+      serviceAccountName: ai-test-service-account
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 2000
+      nodeSelector:
+        kubernetes.io/os: linux
+      tolerations:
+      - key: "node.kubernetes.io/not-ready"
+        operator: "Exists"
+        effect: "NoExecute"
+        tolerationSeconds: 300
+      - key: "node.kubernetes.io/unreachable"
+        operator: "Exists"
+        effect: "NoExecute"
+        tolerationSeconds: 300
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-test-service
+  namespace: default
+  labels:
+    app: ai-test
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 3000
+    protocol: TCP
+    name: http
+  selector:
+    app: ai-test
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-test-config
+  namespace: default
+data:
+  app.yaml: |
+    server:
+      port: 3000
+      host: 0.0.0.0
+    logging:
+      level: info
+      format: json
+    blockchain:
+      network: mainnet
+      confirmations: 12
+    features:
+      chinese_check: true
+      style_check: true
+      ai_review: true
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ai-test-secrets
+  namespace: default
+type: Opaque
+stringData:
+  database-url: "postgresql://username:password@postgres:5432/aitest"
+  redis-url: "redis://redis:6379"
+  openai-api-key: "sk-your-openai-api-key-here"
+  eth-rpc-url: "https://mainnet.infura.io/v3/YOUR_PROJECT_ID"
+  jwt-secret: "your-jwt-secret-key-here"
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ai-test-service-account
+  namespace: default
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ai-test-ingress
+  namespace: default
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+spec:
+  tls:
+  - hosts:
+    - api.ai-test.example.com
+    secretName: ai-test-tls
+  rules:
+  - host: api.ai-test.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: ai-test-service
+            port:
+              number: 80
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ai-test-hpa
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ai-test-app
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80

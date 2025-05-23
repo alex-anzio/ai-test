@@ -14,7 +14,9 @@ Checks for Chinese characters in commit messages and code files to maintain inte
 |------|-------------|----------|---------|
 | `check-commits` | Whether to check commit messages for Chinese characters | No | `true` |
 | `check-files` | Whether to check code files for Chinese characters | No | `true` |
-| `file-patterns` | File patterns to check (space-separated extensions) | No | `js ts jsx tsx py java go rs cpp c h` |
+| `file-patterns` | File patterns to check (space-separated extensions) | No | `js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml toml json xml html css scss sass md txt log cfg ini env example` |
+| `check-all-files` | Whether to check all text files instead of just code files | No | `true` |
+| `exclude-patterns` | Patterns to exclude from checking (space-separated) | No | `node_modules vendor .git __pycache__ .env.local .env.development .env.production dist build target .next .nuxt coverage .vscode .idea` |
 
 #### Outputs
 
@@ -27,12 +29,14 @@ Checks for Chinese characters in commit messages and code files to maintain inte
 #### Usage Example
 
 ```yaml
-- name: Check for Chinese content
+- name: Check Chinese content
   uses: ./.github/actions/chinese-check
   with:
     check-commits: 'true'
     check-files: 'true'
-    file-patterns: 'js ts py'
+    check-all-files: 'true'
+    file-patterns: 'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml toml json xml html css scss sass md txt log cfg ini env example'
+    exclude-patterns: 'node_modules vendor .git __pycache__ dist build target coverage'
 ```
 
 ### 2. Style Check (`style-check`)
@@ -99,6 +103,13 @@ Provides AI-powered code review using OpenAI's GPT models.
 - **isort**: Import sorting
 - **flake8**: Code quality and style linting
 - **mypy**: Type checking (if configured)
+
+### Supported File Types for Chinese Detection
+- **Programming Languages**: JavaScript, TypeScript, Python, Go, Rust, Solidity, Java, Kotlin, Swift, Ruby, PHP, C/C++, C#
+- **Configuration Files**: YAML, TOML, JSON, XML, INI, CFG
+- **Documentation**: Markdown, TXT, LOG
+- **Web Technologies**: HTML, CSS, SCSS, SASS
+- **Environment Files**: .env, .env.example, .env.local, etc.
 
 ## Setting Up Dependencies
 
@@ -224,7 +235,7 @@ jobs:
 
 ### Common Issues
 
-1. **Chinese characters detected in ASCII files**: Check for hidden Unicode characters or encoding issues
+**Chinese characters detected in clean files**: Check for hidden Unicode characters, encoding issues, or cached temporary files
 2. **Style checks failing**: Ensure your code follows the configured style guides
 3. **Missing dependencies**: Make sure all required tools are properly installed
 

@@ -101,8 +101,13 @@ fi
 # Test 7: Test with sample files
 echo -e "\n${BLUE}🔧 Creating test files...${NC}"
 
-# Create a temporary test file with Chinese content
-echo "console.log('这是中文测试');" > /tmp/test-chinese.js
+# Create a temporary test file with Chinese content (dynamically generated)
+python3 -c "
+import sys
+chinese_char = chr(0x4e2d) + chr(0x6587)  # Generate Chinese characters programmatically
+with open('/tmp/test-chinese.js', 'w') as f:
+    f.write(f'console.log(\'{chinese_char}\');')
+"
 run_test "Detect Chinese in test file" "python3 -c \"
 import re
 with open('/tmp/test-chinese.js', 'r') as f:

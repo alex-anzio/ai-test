@@ -2,11 +2,13 @@
 set -e
 
 # Chinese Content Check Script
-# Usage: check-chinese.sh <check-commits> <check-files> <file-patterns>
+# Usage: check-chinese.sh <check-commits> <check-files> <file-patterns> <check-all-files> <exclude-patterns>
 
 CHECK_COMMITS=${1:-true}
 CHECK_FILES=${2:-true}
-FILE_PATTERNS=${3:-"js ts jsx tsx py java go rs cpp c h"}
+FILE_PATTERNS=${3:-"js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml toml json xml html css scss sass md txt log cfg ini env example"}
+CHECK_ALL_FILES=${4:-true}
+EXCLUDE_PATTERNS=${5:-"node_modules vendor .git __pycache__ .env.local .env.development .env.production dist build target .next .nuxt coverage .vscode .idea"}
 
 CHINESE_FOUND=false
 FILES_WITH_CHINESE=""
@@ -15,7 +17,9 @@ COMMITS_WITH_CHINESE=""
 echo "🔍 Starting Chinese content check..."
 echo "Check commits: $CHECK_COMMITS"
 echo "Check files: $CHECK_FILES"
+echo "Check all files: $CHECK_ALL_FILES"
 echo "File patterns: $FILE_PATTERNS"
+echo "Exclude patterns: $EXCLUDE_PATTERNS"
 
 # Function to check for Chinese characters using Python
 check_chinese_in_text() {
@@ -104,30 +108,63 @@ fi
 # Check code files for Chinese characters
 if [ "$CHECK_FILES" = "true" ]; then
     echo ""
-    echo "📁 Checking code files for Chinese characters..."
+    echo "📁 Checking files for Chinese characters..."
     
-    # Build find pattern for file extensions
-    FIND_PATTERN=""
-    first=true
-    for ext in $FILE_PATTERNS; do
-        if [ "$first" = "true" ]; then
-            FIND_PATTERN="-name '*.$ext'"
-            first=false
-        else
-            FIND_PATTERN="$FIND_PATTERN -o -name '*.$ext'"
-        fi
-    done
-    
-    echo "Searching files with pattern: $FIND_PATTERN"
-    
-    # Find all matching files
-    eval "find . -type f \\( $FIND_PATTERN \\) -not -path './node_modules/*' -not -path './.git/*' -not -path './vendor/*'" > /tmp/all_files.txt
+    if [ "$CHECK_ALL_FILES" = "true" ]; then
+        echo "Checking all text files..."
+        
+        # Build exclude pattern
+        EXCLUDE_FIND_ARGS=""
+        for pattern in $EXCLUDE_PATTERNS; do
+            EXCLUDE_FIND_ARGS="$EXCLUDE_FIND_ARGS -not -path './$pattern/*' -not -path '*/$pattern/*' -not -name '$pattern'"
+        done
+        
+        # Find all files, excluding binary files and specified patterns
+        eval "find . -type f $EXCLUDE_FIND_ARGS" | while read -r file; do
+            # Check if file is text (not binary)
+            if file "$file" | grep -q "text\|empty\|ASCII\|UTF-8\|Unicode"; then
+                echo "$file"
+            fi
+        done > /tmp/all_files.txt
+        
+        echo "Found $(wc -l < /tmp/all_files.txt) text files to check"
+    else
+        # Build find pattern for specific file extensions
+        FIND_PATTERN=""
+        first=true
+        for ext in $FILE_PATTERNS; do
+            if [ "$first" = "true" ]; then
+                FIND_PATTERN="-name '*.$ext'"
+                first=false
+            else
+                FIND_PATTERN="$FIND_PATTERN -o -name '*.$ext'"
+            fi
+        done
+        
+        # Build exclude pattern
+        EXCLUDE_FIND_ARGS=""
+        for pattern in $EXCLUDE_PATTERNS; do
+            EXCLUDE_FIND_ARGS="$EXCLUDE_FIND_ARGS -not -path './$pattern/*' -not -path '*/$pattern/*'"
+        done
+        
+        echo "Searching files with pattern: $FIND_PATTERN"
+        echo "Excluding: $EXCLUDE_PATTERNS"
+        
+        # Find all matching files
+        eval "find . -type f \\( $FIND_PATTERN \\) $EXCLUDE_FIND_ARGS" > /tmp/all_files.txt
+        
+        echo "Found $(wc -l < /tmp/all_files.txt) files to check"
+    fi
     
     if [ -s /tmp/all_files.txt ]; then
-        echo "Found $(wc -l < /tmp/all_files.txt) files to check"
-        
         # Check each file for Chinese characters
+        file_count=0
         while IFS= read -r filepath; do
+            file_count=$((file_count + 1))
+            if [ $((file_count % 100)) -eq 0 ]; then
+                echo "Processed $file_count files..."
+            fi
+            
             if [ -f "$filepath" ] && check_chinese_in_file "$filepath"; then
                 echo "❌ Found Chinese in file: $filepath"
                 echo "$filepath" >> /tmp/chinese_files.txt
@@ -147,10 +184,10 @@ if [ "$CHECK_FILES" = "true" ]; then
             
             FILES_WITH_CHINESE=$(cat /tmp/chinese_files.txt | tr '\n' ';')
         else
-            echo "✅ No Chinese characters found in code files"
+            echo "✅ No Chinese characters found in files"
         fi
     else
-        echo "⚠️ No files found matching the specified patterns"
+        echo "⚠️ No files found matching the specified criteria"
     fi
 fi
 
