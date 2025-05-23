@@ -9,7 +9,7 @@ on:
     types: [opened, synchronize, reopened]
 
 jobs:
-  # 作业1: 检查提交信息和代码中的中文
+  # Job 1: Check for Chinese content in commit messages and code
   chinese-check:
     runs-on: ubuntu-latest
     name: Chinese Content Check
@@ -21,42 +21,42 @@ jobs:
 
       - name: Check Chinese in commit messages
         run: |
-          echo "检查提交信息中的中文..."
+          echo "Checking for Chinese content in commit messages..."
 
-          # 获取提交范围
+          # Get commit range
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             COMMITS=$(git log --pretty=format:"%H %s" ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }})
           else
             COMMITS=$(git log --pretty=format:"%H %s" -1)
           fi
 
-          # 检查中文字符的正则表达式
+          # Regular expression to check for Chinese characters
           CHINESE_REGEX='[\u4e00-\u9fff]'
 
           echo "$COMMITS" | while IFS= read -r line; do
             if echo "$line" | grep -P "$CHINESE_REGEX" > /dev/null; then
-              echo "❌ 发现包含中文的提交信息: $line"
+              echo "❌ Found commit message containing Chinese: $line"
               echo "CHINESE_IN_COMMIT=true" >> $GITHUB_ENV
             fi
           done
 
       - name: Check Chinese in code files
         run: |
-          echo "检查代码文件中的中文..."
+          echo "Checking for Chinese content in code files..."
 
-          # 定义要检查的文件类型
+          # Define file types to check
           FILE_PATTERNS="-name '*.js' -o -name '*.ts' -o -name '*.jsx' -o -name '*.tsx' -o -name '*.py' -o -name '*.java' -o -name '*.go' -o -name '*.rs' -o -name '*.cpp' -o -name '*.c' -o -name '*.h'"
 
-          # 查找包含中文的文件
+          # Find files containing Chinese characters
           CHINESE_FILES=$(eval "find . -type f \( $FILE_PATTERNS \) -not -path './node_modules/*' -not -path './.git/*'" | xargs grep -l '[\u4e00-\u9fff]' 2>/dev/null || true)
 
           if [ ! -z "$CHINESE_FILES" ]; then
-            echo "❌ 发现包含中文的代码文件:"
+            echo "❌ Found code files containing Chinese:"
             echo "$CHINESE_FILES"
 
-            # 显示具体的中文内容
+            # Show specific Chinese content
             echo "$CHINESE_FILES" | while IFS= read -r file; do
-              echo "文件: $file"
+              echo "File: $file"
               grep -n '[\u4e00-\u9fff]' "$file" | head -5
               echo "---"
             done
@@ -64,10 +64,10 @@ jobs:
             echo "CHINESE_IN_CODE=true" >> $GITHUB_ENV
             exit 1
           else
-            echo "✅ 未发现代码文件中包含中文"
+            echo "✅ No Chinese content found in code files"
           fi
 
-  # 作业2: 代码风格检查
+  # Job 2: Code style check
   style-check:
     runs-on: ubuntu-latest
     name: Code Style Check
@@ -92,20 +92,20 @@ jobs:
       - name: ESLint check (JavaScript/TypeScript)
         run: |
           if [ -f "package.json" ] && npm list eslint &>/dev/null; then
-            echo "运行 ESLint 检查..."
+            echo "Running ESLint check..."
             npx eslint . --ext .js,.jsx,.ts,.tsx --format=compact
           else
-            echo "跳过 ESLint 检查 (未配置)"
+            echo "Skipping ESLint check (not configured)"
           fi
         continue-on-error: false
 
       - name: Prettier check (JavaScript/TypeScript)
         run: |
           if [ -f "package.json" ] && npm list prettier &>/dev/null; then
-            echo "运行 Prettier 检查..."
+            echo "Running Prettier check..."
             npx prettier --check "**/*.{js,jsx,ts,tsx,json,css,md}"
           else
-            echo "跳过 Prettier 检查 (未配置)"
+            echo "Skipping Prettier check (not configured)"
           fi
         continue-on-error: false
 
@@ -125,24 +125,24 @@ jobs:
       - name: Python style check
         run: |
           if find . -name "*.py" -not -path "./.git/*" | head -1 | grep -q .; then
-            echo "运行 Python 代码风格检查..."
+            echo "Running Python code style check..."
 
-            # Black 格式检查
-            echo "检查 Black 格式..."
+            # Black format check
+            echo "Checking Black format..."
             black --check --diff .
 
-            # isort 导入排序检查
-            echo "检查 import 排序..."
+            # isort import sorting check
+            echo "Checking import sorting..."
             isort --check-only --diff .
 
-            # flake8 代码质量检查
-            echo "检查代码质量..."
+            # flake8 code quality check
+            echo "Checking code quality..."
             flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
             flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
           fi
         if: contains(github.repository, 'python') || contains(github.repository, 'py')
 
-  # 作业3: AI Code Review (仅针对 PR)
+  # Job 3: AI Code Review (for PRs only)
   ai-code-review:
     runs-on: ubuntu-latest
     name: AI Code Review
@@ -157,13 +157,13 @@ jobs:
       - name: Get PR diff
         id: get-diff
         run: |
-          # 获取 PR 的差异
+          # Get PR diff
           git diff ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }} > pr_diff.txt
 
-          # 检查差异文件大小，避免过大的 PR
+          # Check diff file size to avoid overly large PRs
           DIFF_SIZE=$(wc -c < pr_diff.txt)
           if [ $DIFF_SIZE -gt 50000 ]; then
-            echo "PR 差异过大 ($DIFF_SIZE 字符)，跳过 AI 审查"
+            echo "PR diff too large ($DIFF_SIZE characters), skipping AI review"
             echo "skip_review=true" >> $GITHUB_OUTPUT
           else
             echo "skip_review=false" >> $GITHUB_OUTPUT
@@ -177,18 +177,18 @@ jobs:
           script: |
             const fs = require('fs');
 
-            // 读取差异文件
+            // Read diff file
             const diff = fs.readFileSync('pr_diff.txt', 'utf8');
 
             if (!diff.trim()) {
-              console.log('没有代码变更，跳过审查');
+              console.log('No code changes, skipping review');
               return;
             }
 
-            // 模拟 AI 审查逻辑 (这里你可以集成真实的 AI API)
+            // Simulate AI review logic (you can integrate real AI API here)
             const reviewComments = [];
 
-            // 基本的代码审查规则
+            // Basic code review rules
             const lines = diff.split('\n');
             let currentFile = '';
             let lineNumber = 0;
@@ -212,28 +212,28 @@ jobs:
                 lineNumber++;
                 const content = line.substring(1);
 
-                // 检查常见问题
+                // Check common issues
                 if (content.includes('console.log') && currentFile.endsWith('.js')) {
-                  reviewComments.push(`⚠️ 第 ${lineNumber} 行: 建议移除 console.log 语句`);
+                  reviewComments.push(`⚠️ Line ${lineNumber}: Recommend removing console.log statement`);
                 }
 
                 if (content.includes('TODO') || content.includes('FIXME')) {
-                  reviewComments.push(`📝 第 ${lineNumber} 行: 发现 TODO/FIXME 注释，请确保及时处理`);
+                  reviewComments.push(`📝 Line ${lineNumber}: Found TODO/FIXME comment, please ensure timely resolution`);
                 }
 
                 if (content.length > 120) {
-                  reviewComments.push(`📏 第 ${lineNumber} 行: 代码行过长 (${content.length} 字符)，建议拆分`);
+                  reviewComments.push(`📏 Line ${lineNumber}: Line too long (${content.length} characters), recommend splitting`);
                 }
 
                 if (content.includes('var ') && currentFile.endsWith('.js')) {
-                  reviewComments.push(`🔧 第 ${lineNumber} 行: 建议使用 let 或 const 替代 var`);
+                  reviewComments.push(`🔧 Line ${lineNumber}: Recommend using let or const instead of var`);
                 }
               }
             }
 
-            // 发布审查评论
+            // Post review comment
             if (reviewComments.length > 0) {
-              const reviewBody = `## 🤖 AI Code Review\n\n${reviewComments.join('\n')}\n\n---\n*这是自动生成的代码审查报告*`;
+              const reviewBody = `## 🤖 AI Code Review\n\n${reviewComments.join('\n')}\n\n---\n*This is an auto-generated code review report*`;
 
               await github.rest.pulls.createReview({
                 owner: context.repo.owner,
@@ -247,12 +247,12 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 pull_number: context.issue.number,
-                body: '## 🤖 AI Code Review\n\n✅ 代码审查通过，未发现明显问题。\n\n---\n*这是自动生成的代码审查报告*',
+                body: '## 🤖 AI Code Review\n\n✅ Code review passed, no obvious issues found.\n\n---\n*This is an auto-generated code review report*',
                 event: 'COMMENT'
               });
             }
 
-  # 作业4: 汇总报告
+  # Job 4: Summary report
   summary:
     runs-on: ubuntu-latest
     name: Summary Report
@@ -270,7 +270,7 @@ jobs:
               { name: 'AI Code Review', status: '${{ needs.ai-code-review.result }}' }
             ];
 
-            let summary = '## 📊 代码检查汇总报告\n\n';
+            let summary = '## 📊 Code Check Summary Report\n\n';
 
             for (const job of jobs) {
               const emoji = job.status === 'success' ? '✅' :
@@ -279,7 +279,7 @@ jobs:
               summary += `${emoji} **${job.name}**: ${job.status}\n`;
             }
 
-            summary += '\n---\n*自动生成于 ' + new Date().toISOString() + '*';
+            summary += '\n---\n*Auto-generated at ' + new Date().toISOString() + '*';
 
             if (context.eventName === 'pull_request') {
               await github.rest.issues.createComment({

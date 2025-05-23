@@ -1,6 +1,6 @@
 """
-以太坊链交互Python代码示例
-使用 web3.py 库与以太坊区块链进行交互
+Ethereum blockchain interaction Python code example
+Using web3.py library to interact with Ethereum blockchain
 """
 
 from web3 import Web3
@@ -13,15 +13,15 @@ from decimal import Decimal
 class EthereumClient:
     def __init__(self, rpc_url: str, private_key: Optional[str] = None):
         """
-        初始化以太坊客户端
+        Initialize Ethereum client
 
         Args:
-            rpc_url: RPC节点URL
-            private_key: 私钥（可选，用于发送交易）
+            rpc_url: RPC node URL
+            private_key: Private key (optional, used for sending transactions)
         """
         self.w3 = Web3(Web3.HTTPProvider(rpc_url))
 
-        # 如果连接的是POA网络（如BSC），需要添加中间件
+        # If connecting to POA network (like BSC), need to add middleware
         # self.w3.middleware_onion.inject(geth_poa_middleware, layer=0)
 
         self.private_key = private_key
@@ -30,17 +30,17 @@ class EthereumClient:
         else:
             self.account = None
 
-        # 检查连接
+        # Check connection
         if not self.w3.is_connected():
-            raise ConnectionError("无法连接到以太坊节点")
+            raise ConnectionError("Unable to connect to Ethereum node")
 
     def get_balance(self, address: str) -> Decimal:
-        """获取地址的ETH余额"""
+        """Get ETH balance of address"""
         balance_wei = self.w3.eth.get_balance(address)
         return Decimal(self.w3.from_wei(balance_wei, 'ether'))
 
     def get_block_info(self, block_number: str = 'latest') -> Dict[str, Any]:
-        """获取区块信息"""
+        """Get block information"""
         block = self.w3.eth.get_block(block_number)
         return {
             'number': block['number'],
@@ -52,7 +52,7 @@ class EthereumClient:
         }
 
     def get_transaction(self, tx_hash: str) -> Dict[str, Any]:
-        """获取交易信息"""
+        """Get transaction information"""
         tx = self.w3.eth.get_transaction(tx_hash)
         receipt = self.w3.eth.get_transaction_receipt(tx_hash)
 
@@ -69,17 +69,17 @@ class EthereumClient:
         }
 
     def send_eth(self, to_address: str, amount_eth: float, gas_limit: int = 21000) -> str:
-        """发送ETH"""
+        """Send ETH"""
         if not self.account:
-            raise ValueError("需要私钥才能发送交易")
+            raise ValueError("Private key required to send transactions")
 
-        # 获取nonce
+        # Get nonce
         nonce = self.w3.eth.get_transaction_count(self.account.address)
 
-        # 获取gas价格
+        # Get gas price
         gas_price = self.w3.eth.gas_price
 
-        # 构建交易
+        # Build transaction
         transaction = {
             'to': to_address,
             'value': self.w3.to_wei(amount_eth, 'ether'),
@@ -88,35 +88,35 @@ class EthereumClient:
             'nonce': nonce,
         }
 
-        # 签名交易
+        # Sign transaction
         signed_txn = self.w3.eth.account.sign_transaction(transaction, self.private_key)
 
-        # 发送交易
+        # Send transaction
         tx_hash = self.w3.eth.send_raw_transaction(signed_txn.rawTransaction)
 
         return tx_hash.hex()
 
     def call_contract_function(self, contract_address: str, abi: list,
                              function_name: str, *args) -> Any:
-        """调用智能合约只读函数"""
+        """Call smart contract read-only function"""
         contract = self.w3.eth.contract(address=contract_address, abi=abi)
         function = getattr(contract.functions, function_name)
         return function(*args).call()
 
     def send_contract_transaction(self, contract_address: str, abi: list,
                                 function_name: str, *args, gas_limit: int = 200000) -> str:
-        """发送智能合约交易"""
+        """Send smart contract transaction"""
         if not self.account:
-            raise ValueError("需要私钥才能发送交易")
+            raise ValueError("Private key required to send transactions")
 
         contract = self.w3.eth.contract(address=contract_address, abi=abi)
         function = getattr(contract.functions, function_name)
 
-        # 获取nonce和gas价格
+        # Get nonce and gas price
         nonce = self.w3.eth.get_transaction_count(self.account.address)
         gas_price = self.w3.eth.gas_price
 
-        # 构建交易
+        # Build transaction
         transaction = function(*args).build_transaction({
             'from': self.account.address,
             'gas': gas_limit,
@@ -124,14 +124,14 @@ class EthereumClient:
             'nonce': nonce,
         })
 
-        # 签名并发送交易
+        # Sign and send transaction
         signed_txn = self.w3.eth.account.sign_transaction(transaction, self.private_key)
         tx_hash = self.w3.eth.send_raw_transaction(signed_txn.rawTransaction)
 
         return tx_hash.hex()
 
     def wait_for_transaction(self, tx_hash: str, timeout: int = 120) -> Dict[str, Any]:
-        """等待交易确认"""
+        """Wait for transaction confirmation"""
         receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=timeout)
         return {
             'status': receipt['status'],
@@ -140,13 +140,13 @@ class EthereumClient:
             'transaction_hash': receipt['transactionHash'].hex()
         }
 
-# ERC-20代币交互示例
+# ERC-20 token interaction example
 class ERC20Token:
     def __init__(self, client: EthereumClient, token_address: str):
         self.client = client
         self.token_address = token_address
 
-        # 标准ERC-20 ABI（简化版）
+        # Standard ERC-20 ABI (simplified version)
         self.abi = [
             {
                 "constant": True,
@@ -209,7 +209,7 @@ class ERC20Token:
         ]
 
     def get_token_info(self) -> Dict[str, Any]:
-        """获取代币基本信息"""
+        """Get token basic information"""
         return {
             'name': self.client.call_contract_function(self.token_address, self.abi, 'name'),
             'symbol': self.client.call_contract_function(self.token_address, self.abi, 'symbol'),
@@ -217,13 +217,13 @@ class ERC20Token:
         }
 
     def get_balance(self, address: str) -> Decimal:
-        """获取代币余额"""
+        """Get token balance"""
         decimals = self.client.call_contract_function(self.token_address, self.abi, 'decimals')
         balance = self.client.call_contract_function(self.token_address, self.abi, 'balanceOf', address)
         return Decimal(balance) / Decimal(10 ** decimals)
 
     def transfer(self, to_address: str, amount: float) -> str:
-        """转账代币"""
+        """Transfer tokens"""
         decimals = self.client.call_contract_function(self.token_address, self.abi, 'decimals')
         amount_wei = int(amount * (10 ** decimals))
 
@@ -231,43 +231,43 @@ class ERC20Token:
             self.token_address, self.abi, 'transfer', to_address, amount_wei
         )
 
-# 使用示例
+# Usage example
 def main():
-    # 配置
-    RPC_URL = "https://mainnet.infura.io/v3/YOUR_PROJECT_ID"  # 替换为你的Infura项目ID
-    PRIVATE_KEY = "YOUR_PRIVATE_KEY"  # 替换为你的私钥（注意安全）
+    # Configuration
+    RPC_URL = "https://mainnet.infura.io/v3/YOUR_PROJECT_ID"  # Replace with your Infura project ID
+    PRIVATE_KEY = "YOUR_PRIVATE_KEY"  # Replace with your private key (security note)
 
     try:
-        # 创建客户端
+        # Create client
         client = EthereumClient(RPC_URL, PRIVATE_KEY)
-        print(f"连接成功，当前区块高度: {client.w3.eth.block_number}")
+        print(f"Connection successful, current block height: {client.w3.eth.block_number}")
 
-        # 获取账户余额
+        # Get account balance
         if client.account:
             balance = client.get_balance(client.account.address)
-            print(f"账户地址: {client.account.address}")
-            print(f"ETH余额: {balance}")
+            print(f"Account address: {client.account.address}")
+            print(f"ETH balance: {balance}")
 
-        # 获取最新区块信息
+        # Get latest block information
         block_info = client.get_block_info()
-        print(f"最新区块信息: {block_info}")
+        print(f"Latest block info: {block_info}")
 
-        # ERC-20代币示例（USDC合约地址）
-        usdc_address = "0xA0b86a33E6441E4c6C7e4B2A8A8E6C7C8D9E0F1A"  # 示例地址
+        # ERC-20 token example (USDC contract address)
+        usdc_address = "0xA0b86a33E6441E4c6C7e4B2A8A8E6C7C8D9E0F1A"  # Example address
         token = ERC20Token(client, usdc_address)
 
-        # 获取代币信息
+        # Get token information
         token_info = token.get_token_info()
-        print(f"代币信息: {token_info}")
+        print(f"Token info: {token_info}")
 
-        # 发送ETH示例（注释掉以避免意外发送）
+        # Send ETH example (commented out to avoid accidental sending)
         # tx_hash = client.send_eth("0x742d35Cc6634C0532925a3b8D6Ac6E7D1e2e0F1A", 0.001)
-        # print(f"交易哈希: {tx_hash}")
+        # print(f"Transaction hash: {tx_hash}")
         # receipt = client.wait_for_transaction(tx_hash)
-        # print(f"交易确认: {receipt}")
+        # print(f"Transaction confirmation: {receipt}")
 
     except Exception as e:
-        print(f"错误: {e}")
+        print(f"Error: {e}")
 
 if __name__ == "__main__":
     main()
