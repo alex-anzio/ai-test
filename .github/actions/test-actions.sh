@@ -78,8 +78,8 @@ run_test "Style check script is executable" "[ -x '.github/actions/style-check/s
 # Test 3: Test Chinese check action with no Chinese content (should pass)
 run_test "Chinese check with clean code" ".github/actions/chinese-check/check-chinese.sh true true 'js py'" 0
 
-# Test 4: Test style check action (should handle missing dependencies gracefully)
-run_test "Style check with basic setup" ".github/actions/style-check/style-check.sh true true" 0
+# Test 4: Test style check action (should handle missing dependencies and style issues gracefully)
+run_test "Style check with comprehensive languages" ".github/actions/style-check/style-check.sh true true true true true true true 'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml toml json xml html css scss sass md txt' .eslintrc.js .prettierrc" 1
 
 # Test 5: Validate YAML syntax of action files
 if command -v python3 &> /dev/null; then

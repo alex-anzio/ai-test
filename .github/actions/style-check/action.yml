@@ -9,6 +9,30 @@ inputs:
     description: 'Whether to check Python style'
     required: false
     default: 'true'
+  check-go:
+    description: 'Whether to check Go style'
+    required: false
+    default: 'true'
+  check-rust:
+    description: 'Whether to check Rust style'
+    required: false
+    default: 'true'
+  check-solidity:
+    description: 'Whether to check Solidity style'
+    required: false
+    default: 'true'
+  check-yaml:
+    description: 'Whether to check YAML/JSON style'
+    required: false
+    default: 'true'
+  check-markdown:
+    description: 'Whether to check Markdown style'
+    required: false
+    default: 'true'
+  file-patterns:
+    description: 'File patterns to check (space-separated extensions)'
+    required: false
+    default: 'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml toml json xml html css scss sass md txt'
   eslint-config:
     description: 'ESLint configuration to use'
     required: false
@@ -26,6 +50,16 @@ outputs:
     description: 'Prettier check result'
   python-style-result:
     description: 'Python style check result'
+  go-style-result:
+    description: 'Go style check result'
+  rust-style-result:
+    description: 'Rust style check result'
+  solidity-style-result:
+    description: 'Solidity style check result'
+  yaml-style-result:
+    description: 'YAML/JSON style check result'
+  markdown-style-result:
+    description: 'Markdown style check result'
 runs:
   using: 'composite'
   steps:
@@ -58,11 +92,43 @@ runs:
           pip install flake8 black isort mypy
         fi
 
+    - name: Setup Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.21'
+      if: inputs.check-go == 'true'
+
+    - name: Setup Rust
+      uses: actions-rs/toolchain@v1
+      with:
+        toolchain: stable
+        components: rustfmt, clippy
+      if: inputs.check-rust == 'true'
+
+    - name: Install additional linting tools
+      shell: bash
+      run: |
+        # Install yamllint for YAML checking
+        if [ "${{ inputs.check-yaml }}" = "true" ]; then
+          pip install yamllint
+        fi
+        
+        # Install markdownlint for Markdown checking
+        if [ "${{ inputs.check-markdown }}" = "true" ] && [ -f "package.json" ]; then
+          npm install -g markdownlint-cli
+        fi
+
     - name: Run style checks
       shell: bash
       run: |
         ${{ github.action_path }}/style-check.sh \
           "${{ inputs.check-javascript }}" \
           "${{ inputs.check-python }}" \
+          "${{ inputs.check-go }}" \
+          "${{ inputs.check-rust }}" \
+          "${{ inputs.check-solidity }}" \
+          "${{ inputs.check-yaml }}" \
+          "${{ inputs.check-markdown }}" \
+          "${{ inputs.file-patterns }}" \
           "${{ inputs.eslint-config }}" \
           "${{ inputs.prettier-config }}"

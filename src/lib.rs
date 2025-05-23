@@ -179,12 +179,16 @@ impl Blockchain {
     }
 
     /// Submits a transaction to the pending pool
-    pub fn submit_transaction(&mut self, mut transaction: Transaction) -> Result<String, BlockchainError> {
+    pub fn submit_transaction(
+        &mut self,
+        mut transaction: Transaction,
+    ) -> Result<String, BlockchainError> {
         transaction.validate()?;
 
         // Check if sender exists and has sufficient balance
-        let sender = self.get_wallet_mut(&transaction.from)
-            .ok_or_else(|| BlockchainError::ValidationError("Sender wallet not found".to_string()))?;
+        let sender = self.get_wallet_mut(&transaction.from).ok_or_else(|| {
+            BlockchainError::ValidationError("Sender wallet not found".to_string())
+        })?;
 
         let total_cost = transaction.value + transaction.calculate_fee();
         if sender.balance < total_cost {
@@ -195,7 +199,7 @@ impl Blockchain {
 
         // Generate transaction hash (simplified)
         transaction.hash = format!("0x{:x}", self.pending_transactions.len());
-        
+
         self.pending_transactions.push(transaction.clone());
         Ok(transaction.hash)
     }
@@ -232,7 +236,9 @@ impl Blockchain {
 
     /// Gets transaction by hash
     pub fn get_transaction(&self, hash: &str) -> Option<&Transaction> {
-        self.confirmed_transactions.iter().find(|tx| tx.hash == hash)
+        self.confirmed_transactions
+            .iter()
+            .find(|tx| tx.hash == hash)
     }
 }
 
@@ -248,14 +254,7 @@ mod tests {
 
     #[test]
     fn test_transaction_creation() {
-        let tx = Transaction::new(
-            "0x123".to_string(),
-            "0x456".to_string(),
-            100,
-            20,
-            21000,
-            1,
-        );
+        let tx = Transaction::new("0x123".to_string(), "0x456".to_string(), 100, 20, 21000, 1);
 
         assert_eq!(tx.from, "0x123");
         assert_eq!(tx.to, "0x456");
@@ -266,7 +265,7 @@ mod tests {
     #[test]
     fn test_wallet_operations() {
         let mut wallet = Wallet::new("0x123".to_string());
-        
+
         wallet.add_balance(1000);
         assert_eq!(wallet.balance, 1000);
 
@@ -280,23 +279,19 @@ mod tests {
     #[test]
     fn test_blockchain_operations() {
         let mut blockchain = Blockchain::new();
-        
+
         // Create wallets
         blockchain.create_wallet("0x123".to_string()).unwrap();
         blockchain.create_wallet("0x456".to_string()).unwrap();
 
         // Add balance to sender
-        blockchain.get_wallet_mut("0x123").unwrap().add_balance(1000);
+        blockchain
+            .get_wallet_mut("0x123")
+            .unwrap()
+            .add_balance(1000);
 
         // Create and submit transaction
-        let tx = Transaction::new(
-            "0x123".to_string(),
-            "0x456".to_string(),
-            100,
-            20,
-            21000,
-            1,
-        );
+        let tx = Transaction::new("0x123".to_string(), "0x456".to_string(), 100, 20, 21000, 1);
 
         let tx_hash = blockchain.submit_transaction(tx).unwrap();
         assert!(!tx_hash.is_empty());

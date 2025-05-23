@@ -6,9 +6,21 @@
   "scripts": {
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "lint:fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix",
-    "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,css,md}\"",
-    "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,css,md}\"",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,css,md,sol}\"",
+    "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,css,md,sol}\"",
+    "format:solidity": "prettier --write \"contracts/**/*.sol\"",
+    "lint:solidity": "solhint \"contracts/**/*.sol\"",
+    "lint:markdown": "markdownlint \"**/*.md\" --ignore node_modules",
+    "lint:all": "npm run lint && npm run lint:solidity && npm run lint:markdown",
+    "format:all": "npm run format && npm run format:solidity",
+    "check:all": "npm run lint:all && npm run format:check",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "prepare": "husky install",
+    "pre-commit": "lint-staged"
   },
   "keywords": [
     "github-actions",
@@ -16,7 +28,13 @@
     "automation",
     "ai",
     "linting",
-    "formatting"
+    "formatting",
+    "blockchain",
+    "ethereum",
+    "solidity",
+    "multi-language",
+    "style-check",
+    "chinese-detection"
   ],
   "author": "AI Test Team",
   "license": "MIT",
@@ -26,12 +44,52 @@
     "@typescript-eslint/eslint-plugin": "^7.0.0",
     "@typescript-eslint/parser": "^7.0.0",
     "eslint-config-prettier": "^9.1.0",
-    "eslint-plugin-prettier": "^5.1.3"
+    "eslint-plugin-prettier": "^5.1.3",
+    "prettier-plugin-solidity": "^1.3.1",
+    "solhint": "^4.1.1",
+    "markdownlint-cli": "^0.39.0",
+    "typescript": "^5.3.3",
+    "@types/node": "^20.11.17",
+    "jest": "^29.7.0",
+    "@types/jest": "^29.5.12",
+    "ts-jest": "^29.1.2",
+    "eslint-plugin-node": "^11.1.0",
+    "eslint-plugin-security": "^2.1.1",
+    "husky": "^9.0.10",
+    "lint-staged": "^15.2.2"
   },
   "dependencies": {
     "@actions/core": "^1.10.1",
     "@actions/github": "^6.0.0",
-    "openai": "^4.28.4"
+    "openai": "^4.28.4",
+    "web3": "^4.5.0",
+    "ethers": "^6.10.0"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,css,md}": [
+      "prettier --write"
+    ],
+    "*.sol": [
+      "solhint",
+      "prettier --write"
+    ],
+    "*.md": [
+      "markdownlint"
+    ]
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "roots": ["<rootDir>/src", "<rootDir>/test"],
+    "testMatch": ["**/__tests__/**/*.ts", "**/*.test.ts"],
+    "collectCoverageFrom": [
+      "src/**/*.ts",
+      "!src/**/*.d.ts"
+    ]
   },
   "engines": {
     "node": ">=18.0.0",
