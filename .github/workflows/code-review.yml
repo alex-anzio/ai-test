@@ -3,9 +3,9 @@ name: Code Review and Style Check
 
 on:
   push:
-    branches: [main, develop]
+    branches: ["**"]
   pull_request:
-    branches: [main, develop]
+    branches: ["**"]
     types: [opened, synchronize, reopened]
 
 jobs:
@@ -43,6 +43,11 @@ jobs:
       eslint-result: ${{ steps.check.outputs.eslint-result }}
       prettier-result: ${{ steps.check.outputs.prettier-result }}
       python-style-result: ${{ steps.check.outputs.python-style-result }}
+      go-style-result: ${{ steps.check.outputs.go-style-result }}
+      rust-style-result: ${{ steps.check.outputs.rust-style-result }}
+      solidity-style-result: ${{ steps.check.outputs.solidity-style-result }}
+      yaml-style-result: ${{ steps.check.outputs.yaml-style-result }}
+      markdown-style-result: ${{ steps.check.outputs.markdown-style-result }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -53,6 +58,12 @@ jobs:
         with:
           check-javascript: 'true'
           check-python: 'true'
+          check-go: 'true'
+          check-rust: 'true'
+          check-solidity: 'true'
+          check-yaml: 'true'
+          check-markdown: 'true'
+          file-patterns: 'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml toml json xml html css scss sass md txt'
 
   # Job 3: AI Code Review (for PRs only)
   ai-code-review:
@@ -193,7 +204,12 @@ jobs:
                   issuesFound: '${{ needs.style-check.outputs.style-issues-found }}',
                   eslint: '${{ needs.style-check.outputs.eslint-result }}',
                   prettier: '${{ needs.style-check.outputs.prettier-result }}',
-                  python: '${{ needs.style-check.outputs.python-style-result }}'
+                  python: '${{ needs.style-check.outputs.python-style-result }}',
+                  go: '${{ needs.style-check.outputs.go-style-result }}',
+                  rust: '${{ needs.style-check.outputs.rust-style-result }}',
+                  solidity: '${{ needs.style-check.outputs.solidity-style-result }}',
+                  yaml: '${{ needs.style-check.outputs.yaml-style-result }}',
+                  markdown: '${{ needs.style-check.outputs.markdown-style-result }}'
                 }
               },
               { 
@@ -222,6 +238,11 @@ jobs:
                   if (job.details.eslint === 'failed') summary += '\n    - ESLint issues';
                   if (job.details.prettier === 'failed') summary += '\n    - Prettier formatting issues';
                   if (job.details.python === 'failed') summary += '\n    - Python style issues';
+                  if (job.details.go === 'failed') summary += '\n    - Go style issues';
+                  if (job.details.rust === 'failed') summary += '\n    - Rust style issues';
+                  if (job.details.solidity === 'failed') summary += '\n    - Solidity style issues';
+                  if (job.details.yaml === 'failed') summary += '\n    - YAML/JSON style issues';
+                  if (job.details.markdown === 'failed') summary += '\n    - Markdown style issues';
                 }
               }
               

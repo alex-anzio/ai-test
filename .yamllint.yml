@@ -1,0 +1,71 @@
+extends: default
+
+rules:
+  line-length:
+    max: 120
+    level: warning
+  indentation:
+    spaces: 2
+    indent-sequences: true
+    check-multi-line-strings: false
+  brackets:
+    min-spaces-inside: 0
+    max-spaces-inside: 1
+  braces:
+    min-spaces-inside: 0
+    max-spaces-inside: 1
+  colons:
+    max-spaces-before: 0
+    max-spaces-after: 1
+  commas:
+    max-spaces-before: 0
+    max-spaces-after: 1
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: enable
+  document-start:
+    present: false
+  document-end:
+    present: false
+  empty-lines:
+    max: 2
+    max-start: 1
+    max-end: 1
+  empty-values:
+    forbid-in-block-mappings: true
+    forbid-in-flow-mappings: true
+  float-values:
+    forbid-inf: true
+    forbid-nan: true
+    forbid-scientific-notation: false
+  hyphens:
+    max-spaces-after: 1
+  key-duplicates: enable
+  key-ordering: disable
+  new-line-at-end-of-file: enable
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+  quoted-strings:
+    quote-type: any
+    required: only-when-needed
+  trailing-spaces: enable
+  truthy:
+    allowed-values: ['true', 'false']
+    check-keys: true
+
+ignore: |
+  .github/
+  node_modules/
+  vendor/
+  .venv/
+  venv/
+  env/
+  __pycache__/
+  .tox/
+  build/
+  dist/
+  target/
+  .next/
+  .nuxt/
+  coverage/

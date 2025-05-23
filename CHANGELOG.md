@@ -5,6 +5,102 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2024-12-19
+
+### 🚀 Major Features
+
+#### Universal Branch Monitoring
+- **NEW**: All branches are now monitored for Chinese content and style issues
+- **IMPROVED**: Changed from specific branches (`main`, `develop`) to universal monitoring (`**`)
+- **ENHANCED**: Better coverage for development workflows across all feature branches
+
+#### Comprehensive Multi-Language Style Checking
+- **NEW**: Added Go language support with `gofmt`, `go vet`, and `golint` integration
+- **NEW**: Added Rust language support with `rustfmt` and `clippy` integration
+- **NEW**: Added Solidity smart contract support with `solhint` and `prettier-plugin-solidity`
+- **NEW**: Added YAML/JSON validation with `yamllint` and built-in JSON parsing
+- **NEW**: Added Markdown linting with `markdownlint-cli` and custom rules
+- **EXPANDED**: File type coverage now matches Chinese detection (25+ extensions)
+
+#### Enhanced Development Toolchain
+- **NEW**: Go module configuration (`go.mod`) with Ethereum dependencies
+- **NEW**: Rust project configuration (`Cargo.toml`) with blockchain libraries
+- **NEW**: YAML linting configuration (`.yamllint.yml`)
+- **NEW**: Markdown linting configuration (`.markdownlint.yml`)
+- **UPDATED**: Enhanced `package.json` with comprehensive tooling and scripts
+
+### ✨ New Language Support
+
+#### Programming Languages
+- **Go**: Format checking, vet analysis, lint suggestions
+- **Rust**: Format checking with rustfmt, clippy analysis
+- **Solidity**: Smart contract linting and formatting
+
+#### Configuration & Documentation
+- **YAML/JSON**: Syntax validation and style checking
+- **Markdown**: Comprehensive linting with custom rules
+- **TOML**: Basic syntax validation
+
+### 🔧 Workflow Improvements
+
+#### Style Check Action Enhancements
+- **NEW**: 6 additional input parameters for language-specific checking
+- **NEW**: 5 additional output parameters for detailed reporting
+- **IMPROVED**: Intelligent file discovery matching Chinese check patterns
+- **ENHANCED**: Consolidated reporting with per-language status
+
+#### Setup and Dependencies
+- **NEW**: Automatic Go toolchain setup (Go 1.21)
+- **NEW**: Automatic Rust toolchain setup with components
+- **NEW**: Python linting tools installation (yamllint)
+- **NEW**: Node.js linting tools installation (markdownlint-cli)
+
+### 📊 Comprehensive Coverage
+
+#### Supported File Extensions
+```
+Programming: js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs
+Config: yaml yml toml json xml ini cfg env example
+Docs: md txt log
+Web: html css scss sass
+```
+
+#### Quality Tools Integration
+- **JavaScript/TypeScript**: ESLint + Prettier
+- **Python**: Black + isort + flake8
+- **Go**: gofmt + go vet + golint
+- **Rust**: rustfmt + clippy
+- **Solidity**: solhint + prettier-plugin-solidity
+- **YAML/JSON**: yamllint + JSON validation
+- **Markdown**: markdownlint + custom rules
+
+### 🚀 Performance & Reliability
+
+#### Optimized File Processing
+- **IMPROVED**: Unified file discovery algorithm across all actions
+- **ENHANCED**: Consistent exclude patterns for all languages
+- **OPTIMIZED**: Parallel processing where possible
+- **RELIABLE**: Better error handling for missing tools
+
+#### Development Experience
+- **NEW**: Pre-commit hooks configuration with husky
+- **NEW**: Lint-staged for automatic fixing
+- **NEW**: Comprehensive npm scripts for all operations
+- **IMPROVED**: Better tool installation detection
+
+### 📚 Enhanced Documentation
+
+#### Configuration Examples
+- **NEW**: Complete `.yamllint.yml` configuration
+- **NEW**: Comprehensive `.markdownlint.yml` rules
+- **NEW**: Go module dependencies example
+- **NEW**: Rust project structure with features
+
+#### Updated Usage Examples
+- **UPDATED**: Workflow examples with all language support
+- **NEW**: Individual language checking examples
+- **ENHANCED**: Troubleshooting guide for new tools
+
 ## [2.0.0] - 2024-12-19
 
 ### 🚀 Major Changes
@@ -165,12 +261,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - AI Test Team - Complete architecture refactor and feature implementation
 
+### 🎯 Breaking Changes (v2.1.0)
+
+1. **Branch Monitoring**: Now monitors ALL branches instead of just `main` and `develop`
+2. **Style Check Dependencies**: May require additional tools for full functionality
+3. **Output Structure**: Enhanced with additional language-specific outputs
+
+### 📈 Migration Guide (v2.0 to v2.1)
+
+#### Workflow Updates
+```yaml
+# Before (v2.0)
+on:
+  push:
+    branches: [main, develop]
+
+# After (v2.1)
+on:
+  push:
+    branches: ["**"]
+```
+
+#### Enhanced Style Checking
+```yaml
+# New comprehensive style check usage
+- uses: ./.github/actions/style-check
+  with:
+    check-javascript: 'true'
+    check-python: 'true'
+    check-go: 'true'
+    check-rust: 'true'
+    check-solidity: 'true'
+    check-yaml: 'true'
+    check-markdown: 'true'
+```
+
+### 📊 Statistics (v2.1.0)
+
+- **Languages supported**: 12+ programming languages
+- **File types supported**: 25+ extensions
+- **Quality tools integrated**: 15+ linting/formatting tools
+- **Configuration files**: 8+ language-specific configs
+- **Test coverage**: 13 automated tests (updated)
+
 ### 📝 Notes
 
-This major release represents a complete overhaul of the codebase with focus on:
-- **Modularity**: Reusable components for different projects
-- **Comprehensiveness**: Support for modern development workflows
-- **Reliability**: Extensive testing and error handling
-- **Documentation**: Clear guidance for users and contributors
+This release represents the evolution from basic code quality to comprehensive multi-language development support:
+- **Universal Monitoring**: All branches and all languages
+- **Professional Toolchain**: Industry-standard tools for every language
+- **Developer Experience**: Seamless integration with existing workflows
+- **Production Ready**: Robust error handling and reporting
 
 For detailed usage instructions, see the [README](README.md) and [Actions Documentation](.github/actions/README.md).
+</edits>
