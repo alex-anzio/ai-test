@@ -30,11 +30,15 @@ jobs:
             COMMITS=$(git log --pretty=format:"%H %s" -1)
           fi
 
-          # Regular expression to check for Chinese characters
-          CHINESE_REGEX='[\u4e00-\u9fff]'
-
+          # Check for Chinese characters using python
           echo "$COMMITS" | while IFS= read -r line; do
-            if echo "$line" | grep -P "$CHINESE_REGEX" > /dev/null; then
+            if python3 -c "
+import sys
+import re
+text = '''$line'''
+if re.search(r'[\u4e00-\u9fff]', text):
+    sys.exit(1)
+"; then
               echo "❌ Found commit message containing Chinese: $line"
               echo "CHINESE_IN_COMMIT=true" >> $GITHUB_ENV
             fi
@@ -44,28 +48,85 @@ jobs:
         run: |
           echo "Checking for Chinese content in code files..."
 
-          # Define file types to check
-          FILE_PATTERNS="-name '*.js' -o -name '*.ts' -o -name '*.jsx' -o -name '*.tsx' -o -name '*.py' -o -name '*.java' -o -name '*.go' -o -name '*.rs' -o -name '*.cpp' -o -name '*.c' -o -name '*.h'"
+          # Use Python for reliable Chinese character detection with detailed debugging
+          python3 << 'EOF'
+import os
+import re
+import sys
+import unicodedata
 
-          # Find files containing Chinese characters
-          CHINESE_FILES=$(eval "find . -type f \( $FILE_PATTERNS \) -not -path './node_modules/*' -not -path './.git/*'" | xargs grep -l '[\u4e00-\u9fff]' 2>/dev/null || true)
+# Find all code files using os.walk to include hidden directories
+file_extensions = ['.js', '.ts', '.jsx', '.tsx', '.py', '.java', '.go', '.rs', '.cpp', '.c', '.h']
+all_files = []
 
-          if [ ! -z "$CHINESE_FILES" ]; then
-            echo "❌ Found code files containing Chinese:"
-            echo "$CHINESE_FILES"
+for root, dirs, files in os.walk('.'):
+    # Skip node_modules and .git directories
+    dirs[:] = [d for d in dirs if d not in ['node_modules', '.git']]
+    
+    for file in files:
+        if any(file.endswith(ext) for ext in file_extensions):
+            filepath = os.path.join(root, file)
+            all_files.append(filepath)
 
-            # Show specific Chinese content
-            echo "$CHINESE_FILES" | while IFS= read -r file; do
-              echo "File: $file"
-              grep -n '[\u4e00-\u9fff]' "$file" | head -5
-              echo "---"
-            done
+print(f"Found {len(all_files)} code files to check:")
+for f in sorted(all_files):
+    print(f"  {f}")
 
-            echo "CHINESE_IN_CODE=true" >> $GITHUB_ENV
-            exit 1
-          else
-            echo "✅ No Chinese content found in code files"
-          fi
+chinese_files = []
+for filepath in all_files:
+    print(f"\nChecking file: {filepath}")
+    try:
+        # First, check file encoding
+        with open(filepath, 'rb') as f:
+            raw_content = f.read()
+            print(f"  File size: {len(raw_content)} bytes")
+            
+        # Read as UTF-8
+        with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
+            content = f.read()
+            print(f"  Content length: {len(content)} characters")
+            
+            # Check for any non-ASCII characters
+            non_ascii_chars = []
+            for i, char in enumerate(content):
+                if ord(char) > 127:
+                    non_ascii_chars.append((i, char, ord(char), unicodedata.name(char, 'UNKNOWN')))
+                    if len(non_ascii_chars) >= 10:  # Limit output
+                        break
+            
+            if non_ascii_chars:
+                print(f"  Found {len(non_ascii_chars)} non-ASCII characters:")
+                for pos, char, code, name in non_ascii_chars:
+                    print(f"    Position {pos}: '{char}' (U+{code:04X}) - {name}")
+            
+            # Check specifically for Chinese characters (CJK Unified Ideographs)
+            chinese_matches = list(re.finditer(r'[\u4e00-\u9fff]', content))
+            if chinese_matches:
+                chinese_files.append(filepath)
+                print(f"  ❌ Found {len(chinese_matches)} Chinese characters")
+                
+                # Show context around each match
+                lines = content.split('\n')
+                for match in chinese_matches[:5]:  # Show first 5 matches
+                    pos = match.start()
+                    line_num = content[:pos].count('\n') + 1
+                    line_content = lines[line_num - 1] if line_num <= len(lines) else ''
+                    char = match.group()
+                    print(f"    Line {line_num}: {repr(line_content)}")
+                    print(f"    Character: '{char}' (U+{ord(char):04X})")
+            else:
+                print(f"  ✅ No Chinese characters found")
+                
+    except Exception as e:
+        print(f"  Error reading {filepath}: {e}")
+
+if chinese_files:
+    print(f"\n❌ Found code files containing Chinese: {chinese_files}")
+    sys.exit(1)
+else:
+    print(f"\n✅ No Chinese content found in any of the {len(all_files)} code files")
+    sys.exit(0)
+EOF
 
   # Job 2: Code style check
   style-check:
