@@ -65,11 +65,10 @@ jobs:
           check-markdown: 'true'
           file-patterns: 'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml toml json xml html css scss sass md txt'
 
-  # Job 3: AI Code Review (for PRs only)
+  # Job 3: AI Code Review (for PRs only - runs independently)
   ai-code-review:
     runs-on: ubuntu-latest
     name: AI Code Review & PR Summary
-    needs: [chinese-check, style-check]
     if: github.event_name == 'pull_request'
     outputs:
       review-posted: ${{ steps.ai-review.outputs.review-posted }}
@@ -93,6 +92,7 @@ jobs:
           include-file-reviews: 'true'
           review-scope: 'changed-lines'
           file-patterns: 'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml json md'
+
 
   # Job 4: Summary report
   summary:

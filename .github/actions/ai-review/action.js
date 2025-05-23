@@ -17,7 +17,23 @@ async function run() {
       'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml json md';
 
     const octokit = github.getOctokit(token);
-    const openai = new OpenAI({ apiKey: openaiKey });
+    
+    // Check if OpenAI key is available
+    let openai = null;
+    let useAI = false;
+    if (openaiKey && openaiKey.trim() !== '') {
+      try {
+        openai = new OpenAI({ apiKey: openaiKey });
+        useAI = true;
+        console.log('🤖 OpenAI integration enabled');
+      } catch (error) {
+        console.log('⚠️ OpenAI setup failed, falling back to basic review');
+        useAI = false;
+      }
+    } else {
+      console.log('⚠️ No OpenAI API key provided, using basic review');
+      useAI = false;
+    }
 
     const { context } = github;
     const pr = context.payload.pull_request;
@@ -27,7 +43,7 @@ async function run() {
       return;
     }
 
-    console.log(`🤖 Starting AI review for PR #${pr.number}`);
+    console.log(`🤖 Starting ${useAI ? 'AI-powered' : 'basic'} review for PR #${pr.number}`);
 
     // Get PR details
     const prDetails = await octokit.rest.pulls.get({
@@ -59,46 +75,68 @@ async function run() {
 
     console.log(`📁 Found ${reviewFiles.length} files to review`);
 
-    // Generate PR summary if requested
+    // Generate reviews based on available capabilities
     let prSummary = '';
-    if (includeSummary) {
-      prSummary = await generatePRSummary(
-        openai,
-        model,
-        prDetails.data,
-        reviewFiles
-      );
-    }
-
-    // Generate individual file reviews if requested
     const fileReviews = [];
-    if (includeFileReviews && reviewFiles.length > 0) {
-      for (const file of reviewFiles) {
-        const review = await generateFileReview(
+    
+    if (useAI && openai) {
+      // AI-powered review
+      if (includeSummary) {
+        prSummary = await generatePRSummary(
           openai,
           model,
-          file,
-          reviewScope
+          prDetails.data,
+          reviewFiles
         );
-        if (review) {
-          fileReviews.push({
-            filename: file.filename,
-            review: review,
-            additions: file.additions,
-            deletions: file.deletions,
-            changes: file.changes,
-          });
+      }
+
+      if (includeFileReviews && reviewFiles.length > 0) {
+        for (const file of reviewFiles) {
+          const review = await generateFileReview(
+            openai,
+            model,
+            file,
+            reviewScope
+          );
+          if (review) {
+            fileReviews.push({
+              filename: file.filename,
+              review: review,
+              additions: file.additions,
+              deletions: file.deletions,
+              changes: file.changes,
+            });
+          }
+        }
+      }
+    } else {
+      // Fallback basic review
+      if (includeSummary) {
+        prSummary = generateBasicPRSummary(prDetails.data, reviewFiles);
+      }
+      
+      if (includeFileReviews && reviewFiles.length > 0) {
+        for (const file of reviewFiles) {
+          const review = generateBasicFileReview(file);
+          if (review) {
+            fileReviews.push({
+              filename: file.filename,
+              review: review,
+              additions: file.additions,
+              deletions: file.deletions,
+              changes: file.changes,
+            });
+          }
         }
       }
     }
 
     // Combine all reviews into a comprehensive report
-    const fullReview = await generateFullReview(
-      openai,
-      model,
+    const fullReview = generateFullReview(
       prSummary,
       fileReviews,
-      prDetails.data
+      prDetails.data,
+      useAI
     );
 
     // Post the review
@@ -115,11 +153,85 @@ async function run() {
     core.setOutput('files-reviewed', reviewFiles.length.toString());
     core.setOutput('summary-generated', includeSummary.toString());
 
-    console.log(`✅ AI review completed successfully`);
+    console.log(`✅ ${useAI ? 'AI' : 'Basic'} review completed successfully`);
   } catch (error) {
-    console.error('❌ AI review failed:', error);
-    core.setFailed(error.message);
+    console.error('❌ Review failed:', error);
+    
+    // Try to post a basic error review instead of failing completely
+    try {
+      const { context } = github;
+      const pr = context.payload.pull_request;
+      if (pr) {
+        const token = core.getInput('github-token');
+        const octokit = github.getOctokit(token);
+        
+        await octokit.rest.pulls.createReview({
+          owner: context.repo.owner,
+          repo: context.repo.repo,
+          pull_number: pr.number,
+          body: `# ⚠️ Review Service Error\n\nThe automated review service encountered an error:\n\`\`\`\n${error.message}\n\`\`\`\n\nPlease review this PR manually.`,
+          event: 'COMMENT',
+        });
+        
+        core.setOutput('review-posted', 'true');
+        core.setOutput('files-reviewed', '0');
+        core.setOutput('summary-generated', 'false');
+      }
+    } catch (fallbackError) {
+      console.error('❌ Fallback review also failed:', fallbackError);
+    }
+    
+    // Don't fail the action completely, just log the error
+    core.warning(`Review service error: ${error.message}`);
   }
+}
+
+function generateBasicPRSummary(prData, files) {
+  const totalAdditions = files.reduce((sum, f) => sum + f.additions, 0);
+  const totalDeletions = files.reduce((sum, f) => sum + f.deletions, 0);
+  
+  return `**Purpose**: ${prData.title}
+
+**Changes Summary**:
+- Files modified: ${files.length}
+- Lines added: +${totalAdditions}
+- Lines deleted: -${totalDeletions}
+
+**Files modified**:
+${files.map(f => `- \`${f.filename}\` (+${f.additions}/-${f.deletions})`).join('\n')}
+
+**Recommendations**:
+- Please ensure all changes have been tested
+- Verify that documentation is updated if needed
+- Consider the impact on existing functionality`;
+}
+
+function generateBasicFileReview(file) {
+  const language = getLanguageFromFilename(file.filename);
+  
+  let review = `**File Type**: ${language}\n`;
+  review += `**Change Summary**: Modified file with ${file.additions} additions and ${file.deletions} deletions\n\n`;
+  
+  // Basic analysis based on file patterns
+  if (file.filename.includes('test') || file.filename.includes('spec')) {
+    review += '✅ **Test File**: Good practice to include tests with changes\n';
+  }
+  
+  if (file.additions > 100) {
+    review += '⚠️ **Large Change**: Consider breaking large changes into smaller PRs\n';
+  }
+  
+  if (file.filename.includes('config') || file.filename.endsWith('.json') || file.filename.endsWith('.yaml')) {
+    review += '🔧 **Configuration**: Verify configuration changes are documented\n';
+  }
+  
+  review += '\n**General Recommendations**:\n';
+  review += '- Ensure code follows project style guidelines\n';
+  review += '- Add appropriate error handling\n';
+  review += '- Consider performance implications\n';
+  review += '- Update documentation if needed';
+  
+  return review;
 }
 
 async function generatePRSummary(openai, model, prData, files) {
@@ -239,16 +351,10 @@ If the changes look good, say so briefly. Focus on actionable feedback.
   }
 }
 
-async function generateFullReview(
-  openai,
-  model,
-  prSummary,
-  fileReviews,
-  prData
-) {
+function generateFullReview(prSummary, fileReviews, prData, useAI) {
   const timestamp = new Date().toISOString();
 
-  let review = `# 🤖 AI Code Review\n\n`;
+  let review = `# ${useAI ? '🤖 AI' : '🔧 Automated'} Code Review\n\n`;
   review += `**PR #${prData.number}**: ${prData.title}\n`;
   review += `**Author**: @${prData.user.login}\n`;
   review += `**Review Date**: ${timestamp}\n\n`;
@@ -270,53 +376,33 @@ async function generateFullReview(
     }
   }
 
-  // Generate overall assessment
-  const overallPrompt = `
-Based on this pull request analysis, provide a brief overall assessment:
-
-**PR Title**: ${prData.title}
-**Files Reviewed**: ${fileReviews.length}
-**Total Changes**: +${fileReviews.reduce((sum, f) => sum + f.additions, 0)}/-${fileReviews.reduce((sum, f) => sum + f.deletions, 0)}
-
-**Summary**: ${prSummary ? 'Generated' : 'Not generated'}
-**Individual Reviews**: ${fileReviews.length > 0 ? 'Completed' : 'None'}
-
-Provide:
-1. **Overall Quality Score** (1-10)
-2. **Merge Recommendation** (Ready/Needs Work/Major Issues)
-3. **Key Action Items** (if any)
-4. **Commendations** (what was done well)
-
-Keep it brief and actionable.
-`;
-
-  try {
-    const completion = await openai.chat.completions.create({
-      model: model,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You are a technical lead providing final assessment on a pull request. Be decisive but fair.',
-        },
-        {
-          role: 'user',
-          content: overallPrompt,
-        },
-      ],
-      max_tokens: 500,
-      temperature: 0.3,
-    });
-
-    review += `## 🎯 Overall Assessment\n\n${completion.choices[0].message.content}\n\n`;
-  } catch (error) {
-    console.error('Error generating overall assessment:', error);
+  // Add basic overall assessment for non-AI reviews
+  if (!useAI) {
+    const totalChanges = fileReviews.reduce((sum, f) => sum + f.additions + f.deletions, 0);
+    let assessment = '## 🎯 Overall Assessment\n\n';
+    
+    if (totalChanges < 50) {
+      assessment += '**Change Size**: Small - Low risk\n';
+    } else if (totalChanges < 200) {
+      assessment += '**Change Size**: Medium - Review carefully\n';
+    } else {
+      assessment += '**Change Size**: Large - Consider breaking into smaller PRs\n';
+    }
+    
+    assessment += `**Files Modified**: ${fileReviews.length}\n`;
+    assessment += '**Recommendation**: Manual review recommended\n\n';
+    assessment += '**Action Items**:\n';
+    assessment += '- Verify all changes are tested\n';
+    assessment += '- Check for potential breaking changes\n';
+    assessment += '- Ensure documentation is updated\n';
+    
+    review += assessment + '\n';
   }
 
   // Add footer
   review += `---\n`;
-  review += `*🤖 This review was generated automatically by AI. Please use your judgment and expertise when interpreting these suggestions.*\n`;
-  review += `*📊 Reviewed ${fileReviews.length} files using ${model}*`;
+  review += `*${useAI ? '🤖 This review was generated automatically by AI' : '🔧 This is a basic automated review'}. Please use your judgment and expertise when interpreting these suggestions.*\n`;
+  review += `*📊 Reviewed ${fileReviews.length} files${useAI ? ' using AI analysis' : ' using basic rules'}*`;
 
   return review;
 }
