@@ -1,0 +1,68 @@
+name: 'Code Style Check'
+description: 'Check code style using various linters and formatters'
+inputs:
+  check-javascript:
+    description: 'Whether to check JavaScript/TypeScript style'
+    required: false
+    default: 'true'
+  check-python:
+    description: 'Whether to check Python style'
+    required: false
+    default: 'true'
+  eslint-config:
+    description: 'ESLint configuration to use'
+    required: false
+    default: '.eslintrc.js'
+  prettier-config:
+    description: 'Prettier configuration to use'
+    required: false
+    default: '.prettierrc'
+outputs:
+  style-issues-found:
+    description: 'Whether style issues were found'
+  eslint-result:
+    description: 'ESLint check result'
+  prettier-result:
+    description: 'Prettier check result'
+  python-style-result:
+    description: 'Python style check result'
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+      if: inputs.check-javascript == 'true'
+
+    - name: Install JavaScript dependencies
+      shell: bash
+      run: |
+        if [ "${{ inputs.check-javascript }}" = "true" ] && [ -f "package.json" ]; then
+          echo "Installing npm dependencies..."
+          npm ci
+        fi
+
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.x'
+      if: inputs.check-python == 'true'
+
+    - name: Install Python linting tools
+      shell: bash
+      run: |
+        if [ "${{ inputs.check-python }}" = "true" ]; then
+          echo "Installing Python linting tools..."
+          pip install flake8 black isort mypy
+        fi
+
+    - name: Run style checks
+      shell: bash
+      run: |
+        ${{ github.action_path }}/style-check.sh \
+          "${{ inputs.check-javascript }}" \
+          "${{ inputs.check-python }}" \
+          "${{ inputs.eslint-config }}" \
+          "${{ inputs.prettier-config }}"

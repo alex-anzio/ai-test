@@ -13,195 +13,44 @@ jobs:
   chinese-check:
     runs-on: ubuntu-latest
     name: Chinese Content Check
+    outputs:
+      chinese-found: ${{ steps.check.outputs.chinese-found }}
+      files-with-chinese: ${{ steps.check.outputs.files-with-chinese }}
+      commits-with-chinese: ${{ steps.check.outputs.commit-messages-with-chinese }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Check Chinese in commit messages
-        run: |
-          echo "Checking for Chinese content in commit messages..."
-
-          # Get commit range
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            COMMITS=$(git log --pretty=format:"%H %s" ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }})
-          else
-            COMMITS=$(git log --pretty=format:"%H %s" -1)
-          fi
-
-          # Check for Chinese characters using python
-          echo "$COMMITS" | while IFS= read -r line; do
-            if python3 -c "
-import sys
-import re
-text = '''$line'''
-if re.search(r'[\u4e00-\u9fff]', text):
-    sys.exit(1)
-"; then
-              echo "❌ Found commit message containing Chinese: $line"
-              echo "CHINESE_IN_COMMIT=true" >> $GITHUB_ENV
-            fi
-          done
-
-      - name: Check Chinese in code files
-        run: |
-          echo "Checking for Chinese content in code files..."
-
-          # Use Python for reliable Chinese character detection with detailed debugging
-          python3 << 'EOF'
-import os
-import re
-import sys
-import unicodedata
-
-# Find all code files using os.walk to include hidden directories
-file_extensions = ['.js', '.ts', '.jsx', '.tsx', '.py', '.java', '.go', '.rs', '.cpp', '.c', '.h']
-all_files = []
-
-for root, dirs, files in os.walk('.'):
-    # Skip node_modules and .git directories
-    dirs[:] = [d for d in dirs if d not in ['node_modules', '.git']]
-    
-    for file in files:
-        if any(file.endswith(ext) for ext in file_extensions):
-            filepath = os.path.join(root, file)
-            all_files.append(filepath)
-
-print(f"Found {len(all_files)} code files to check:")
-for f in sorted(all_files):
-    print(f"  {f}")
-
-chinese_files = []
-for filepath in all_files:
-    print(f"\nChecking file: {filepath}")
-    try:
-        # First, check file encoding
-        with open(filepath, 'rb') as f:
-            raw_content = f.read()
-            print(f"  File size: {len(raw_content)} bytes")
-            
-        # Read as UTF-8
-        with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
-            content = f.read()
-            print(f"  Content length: {len(content)} characters")
-            
-            # Check for any non-ASCII characters
-            non_ascii_chars = []
-            for i, char in enumerate(content):
-                if ord(char) > 127:
-                    non_ascii_chars.append((i, char, ord(char), unicodedata.name(char, 'UNKNOWN')))
-                    if len(non_ascii_chars) >= 10:  # Limit output
-                        break
-            
-            if non_ascii_chars:
-                print(f"  Found {len(non_ascii_chars)} non-ASCII characters:")
-                for pos, char, code, name in non_ascii_chars:
-                    print(f"    Position {pos}: '{char}' (U+{code:04X}) - {name}")
-            
-            # Check specifically for Chinese characters (CJK Unified Ideographs)
-            chinese_matches = list(re.finditer(r'[\u4e00-\u9fff]', content))
-            if chinese_matches:
-                chinese_files.append(filepath)
-                print(f"  ❌ Found {len(chinese_matches)} Chinese characters")
-                
-                # Show context around each match
-                lines = content.split('\n')
-                for match in chinese_matches[:5]:  # Show first 5 matches
-                    pos = match.start()
-                    line_num = content[:pos].count('\n') + 1
-                    line_content = lines[line_num - 1] if line_num <= len(lines) else ''
-                    char = match.group()
-                    print(f"    Line {line_num}: {repr(line_content)}")
-                    print(f"    Character: '{char}' (U+{ord(char):04X})")
-            else:
-                print(f"  ✅ No Chinese characters found")
-                
-    except Exception as e:
-        print(f"  Error reading {filepath}: {e}")
-
-if chinese_files:
-    print(f"\n❌ Found code files containing Chinese: {chinese_files}")
-    sys.exit(1)
-else:
-    print(f"\n✅ No Chinese content found in any of the {len(all_files)} code files")
-    sys.exit(0)
-EOF
+      - name: Check for Chinese content
+        id: check
+        uses: ./.github/actions/chinese-check
+        with:
+          check-commits: 'true'
+          check-files: 'true'
+          file-patterns: 'js ts jsx tsx py java go rs cpp c h'
 
   # Job 2: Code style check
   style-check:
     runs-on: ubuntu-latest
     name: Code Style Check
     needs: chinese-check
+    outputs:
+      style-issues-found: ${{ steps.check.outputs.style-issues-found }}
+      eslint-result: ${{ steps.check.outputs.eslint-result }}
+      prettier-result: ${{ steps.check.outputs.prettier-result }}
+      python-style-result: ${{ steps.check.outputs.python-style-result }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js (for JavaScript/TypeScript)
-        uses: actions/setup-node@v4
+      - name: Run style checks
+        id: check
+        uses: ./.github/actions/style-check
         with:
-          node-version: "20"
-          cache: "npm"
-        if: contains(github.repository, 'js') || contains(github.repository, 'ts')
-
-      - name: Install dependencies
-        run: |
-          if [ -f "package.json" ]; then
-            npm ci
-          fi
-
-      - name: ESLint check (JavaScript/TypeScript)
-        run: |
-          if [ -f "package.json" ] && npm list eslint &>/dev/null; then
-            echo "Running ESLint check..."
-            npx eslint . --ext .js,.jsx,.ts,.tsx --format=compact
-          else
-            echo "Skipping ESLint check (not configured)"
-          fi
-        continue-on-error: false
-
-      - name: Prettier check (JavaScript/TypeScript)
-        run: |
-          if [ -f "package.json" ] && npm list prettier &>/dev/null; then
-            echo "Running Prettier check..."
-            npx prettier --check "**/*.{js,jsx,ts,tsx,json,css,md}"
-          else
-            echo "Skipping Prettier check (not configured)"
-          fi
-        continue-on-error: false
-
-      - name: Setup Python (for Python files)
-        uses: actions/setup-python@v4
-        with:
-          python-version: "3.x"
-        if: contains(github.repository, 'python') || contains(github.repository, 'py')
-
-      - name: Install Python linting tools
-        run: |
-          if find . -name "*.py" -not -path "./.git/*" | head -1 | grep -q .; then
-            pip install flake8 black isort
-          fi
-        if: contains(github.repository, 'python') || contains(github.repository, 'py')
-
-      - name: Python style check
-        run: |
-          if find . -name "*.py" -not -path "./.git/*" | head -1 | grep -q .; then
-            echo "Running Python code style check..."
-
-            # Black format check
-            echo "Checking Black format..."
-            black --check --diff .
-
-            # isort import sorting check
-            echo "Checking import sorting..."
-            isort --check-only --diff .
-
-            # flake8 code quality check
-            echo "Checking code quality..."
-            flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-            flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
-          fi
-        if: contains(github.repository, 'python') || contains(github.repository, 'py')
+          check-javascript: 'true'
+          check-python: 'true'
 
   # Job 3: AI Code Review (for PRs only)
   ai-code-review:
@@ -326,9 +175,30 @@ EOF
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const jobs = [
-              { name: 'Chinese Check', status: '${{ needs.chinese-check.result }}' },
-              { name: 'Style Check', status: '${{ needs.style-check.result }}' },
-              { name: 'AI Code Review', status: '${{ needs.ai-code-review.result }}' }
+              { 
+                name: 'Chinese Check', 
+                status: '${{ needs.chinese-check.result }}',
+                details: {
+                  chineseFound: '${{ needs.chinese-check.outputs.chinese-found }}',
+                  files: '${{ needs.chinese-check.outputs.files-with-chinese }}',
+                  commits: '${{ needs.chinese-check.outputs.commits-with-chinese }}'
+                }
+              },
+              { 
+                name: 'Style Check', 
+                status: '${{ needs.style-check.result }}',
+                details: {
+                  issuesFound: '${{ needs.style-check.outputs.style-issues-found }}',
+                  eslint: '${{ needs.style-check.outputs.eslint-result }}',
+                  prettier: '${{ needs.style-check.outputs.prettier-result }}',
+                  python: '${{ needs.style-check.outputs.python-style-result }}'
+                }
+              },
+              { 
+                name: 'AI Code Review', 
+                status: '${{ needs.ai-code-review.result }}',
+                details: {}
+              }
             ];
 
             let summary = '## 📊 Code Check Summary Report\n\n';
@@ -337,7 +207,23 @@ EOF
               const emoji = job.status === 'success' ? '✅' :
                            job.status === 'failure' ? '❌' :
                            job.status === 'skipped' ? '⏭️' : '⚠️';
-              summary += `${emoji} **${job.name}**: ${job.status}\n`;
+              
+              summary += `${emoji} **${job.name}**: ${job.status}`;
+              
+              // Add details for failed checks
+              if (job.status === 'failure' && job.details) {
+                if (job.name === 'Chinese Check' && job.details.chineseFound === 'true') {
+                  summary += '\n  - Chinese characters detected in code or commits';
+                }
+                if (job.name === 'Style Check' && job.details.issuesFound === 'true') {
+                  summary += '\n  - Code style issues found';
+                  if (job.details.eslint === 'failed') summary += '\n    - ESLint issues';
+                  if (job.details.prettier === 'failed') summary += '\n    - Prettier formatting issues';
+                  if (job.details.python === 'failed') summary += '\n    - Python style issues';
+                }
+              }
+              
+              summary += '\n';
             }
 
             summary += '\n---\n*Auto-generated at ' + new Date().toISOString() + '*';

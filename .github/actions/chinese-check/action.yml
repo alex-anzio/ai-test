@@ -1,0 +1,40 @@
+name: 'Chinese Content Check'
+description: 'Check for Chinese characters in commit messages and code files'
+inputs:
+  check-commits:
+    description: 'Whether to check commit messages for Chinese characters'
+    required: false
+    default: 'true'
+  check-files:
+    description: 'Whether to check code files for Chinese characters'
+    required: false
+    default: 'true'
+  file-patterns:
+    description: 'File patterns to check (space-separated extensions)'
+    required: false
+    default: 'js ts jsx tsx py java go rs cpp c h'
+outputs:
+  chinese-found:
+    description: 'Whether Chinese characters were found'
+  files-with-chinese:
+    description: 'List of files containing Chinese characters'
+  commit-messages-with-chinese:
+    description: 'List of commit messages containing Chinese characters'
+runs:
+  using: 'composite'
+  steps:
+    - name: Check Chinese content
+      shell: bash
+      run: |
+        echo "Starting Chinese content check..."
+        
+        # Initialize outputs
+        echo "chinese-found=false" >> $GITHUB_OUTPUT
+        echo "files-with-chinese=" >> $GITHUB_OUTPUT
+        echo "commit-messages-with-chinese=" >> $GITHUB_OUTPUT
+        
+        # Run the check script
+        ${{ github.action_path }}/check-chinese.sh \
+          "${{ inputs.check-commits }}" \
+          "${{ inputs.check-files }}" \
+          "${{ inputs.file-patterns }}"
