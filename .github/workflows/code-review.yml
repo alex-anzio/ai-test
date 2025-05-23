@@ -1,11 +1,11 @@
 # .github/workflows/code-review.yml
-name: Code Review and Style Check
+name: Review Bot
 
 on:
   push:
-    branches: ["**"]
+    branches: ['**']
   pull_request:
-    branches: ["**"]
+    branches: ['**']
     types: [opened, synchronize, reopened]
 
 jobs:
@@ -68,112 +68,31 @@ jobs:
   # Job 3: AI Code Review (for PRs only)
   ai-code-review:
     runs-on: ubuntu-latest
-    name: AI Code Review
+    name: AI Code Review & PR Summary
     needs: [chinese-check, style-check]
     if: github.event_name == 'pull_request'
+    outputs:
+      review-posted: ${{ steps.ai-review.outputs.review-posted }}
+      files-reviewed: ${{ steps.ai-review.outputs.files-reviewed }}
+      summary-generated: ${{ steps.ai-review.outputs.summary-generated }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Get PR diff
-        id: get-diff
-        run: |
-          # Get PR diff
-          git diff ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }} > pr_diff.txt
-
-          # Check diff file size to avoid overly large PRs
-          DIFF_SIZE=$(wc -c < pr_diff.txt)
-          if [ $DIFF_SIZE -gt 50000 ]; then
-            echo "PR diff too large ($DIFF_SIZE characters), skipping AI review"
-            echo "skip_review=true" >> $GITHUB_OUTPUT
-          else
-            echo "skip_review=false" >> $GITHUB_OUTPUT
-          fi
-
-      - name: AI Code Review
-        if: steps.get-diff.outputs.skip_review == 'false'
-        uses: actions/github-script@v7
+      - name: Enhanced AI Code Review
+        id: ai-review
+        uses: ./.github/actions/ai-review
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const fs = require('fs');
-
-            // Read diff file
-            const diff = fs.readFileSync('pr_diff.txt', 'utf8');
-
-            if (!diff.trim()) {
-              console.log('No code changes, skipping review');
-              return;
-            }
-
-            // Simulate AI review logic (you can integrate real AI API here)
-            const reviewComments = [];
-
-            // Basic code review rules
-            const lines = diff.split('\n');
-            let currentFile = '';
-            let lineNumber = 0;
-
-            for (const line of lines) {
-              if (line.startsWith('+++')) {
-                currentFile = line.substring(6);
-                lineNumber = 0;
-                continue;
-              }
-
-              if (line.startsWith('@@')) {
-                const match = line.match(/@@ -\d+,?\d* \+(\d+),?\d* @@/);
-                if (match) {
-                  lineNumber = parseInt(match[1]) - 1;
-                }
-                continue;
-              }
-
-              if (line.startsWith('+') && !line.startsWith('+++')) {
-                lineNumber++;
-                const content = line.substring(1);
-
-                // Check common issues
-                if (content.includes('console.log') && currentFile.endsWith('.js')) {
-                  reviewComments.push(`⚠️ Line ${lineNumber}: Recommend removing console.log statement`);
-                }
-
-                if (content.includes('TODO') || content.includes('FIXME')) {
-                  reviewComments.push(`📝 Line ${lineNumber}: Found TODO/FIXME comment, please ensure timely resolution`);
-                }
-
-                if (content.length > 120) {
-                  reviewComments.push(`📏 Line ${lineNumber}: Line too long (${content.length} characters), recommend splitting`);
-                }
-
-                if (content.includes('var ') && currentFile.endsWith('.js')) {
-                  reviewComments.push(`🔧 Line ${lineNumber}: Recommend using let or const instead of var`);
-                }
-              }
-            }
-
-            // Post review comment
-            if (reviewComments.length > 0) {
-              const reviewBody = `## 🤖 AI Code Review\n\n${reviewComments.join('\n')}\n\n---\n*This is an auto-generated code review report*`;
-
-              await github.rest.pulls.createReview({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                pull_number: context.issue.number,
-                body: reviewBody,
-                event: 'COMMENT'
-              });
-            } else {
-              await github.rest.pulls.createReview({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                pull_number: context.issue.number,
-                body: '## 🤖 AI Code Review\n\n✅ Code review passed, no obvious issues found.\n\n---\n*This is an auto-generated code review report*',
-                event: 'COMMENT'
-              });
-            }
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          model: 'gpt-4'
+          max-files: '15'
+          include-summary: 'true'
+          include-file-reviews: 'true'
+          review-scope: 'changed-lines'
+          file-patterns: 'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml json md'
 
   # Job 4: Summary report
   summary:
@@ -188,8 +107,8 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const jobs = [
-              { 
-                name: 'Chinese Check', 
+              {
+                name: 'Chinese Check',
                 status: '${{ needs.chinese-check.result }}',
                 details: {
                   chineseFound: '${{ needs.chinese-check.outputs.chinese-found }}',
@@ -197,8 +116,8 @@ jobs:
                   commits: '${{ needs.chinese-check.outputs.commits-with-chinese }}'
                 }
               },
-              { 
-                name: 'Style Check', 
+              {
+                name: 'Style Check',
                 status: '${{ needs.style-check.result }}',
                 details: {
                   issuesFound: '${{ needs.style-check.outputs.style-issues-found }}',
@@ -212,10 +131,14 @@ jobs:
                   markdown: '${{ needs.style-check.outputs.markdown-style-result }}'
                 }
               },
-              { 
-                name: 'AI Code Review', 
+              {
+                name: 'AI Code Review',
                 status: '${{ needs.ai-code-review.result }}',
-                details: {}
+                details: {
+                  reviewPosted: '${{ needs.ai-code-review.outputs.review-posted }}',
+                  filesReviewed: '${{ needs.ai-code-review.outputs.files-reviewed }}',
+                  summaryGenerated: '${{ needs.ai-code-review.outputs.summary-generated }}'
+                }
               }
             ];
 
@@ -225,27 +148,47 @@ jobs:
               const emoji = job.status === 'success' ? '✅' :
                            job.status === 'failure' ? '❌' :
                            job.status === 'skipped' ? '⏭️' : '⚠️';
-              
+
               summary += `${emoji} **${job.name}**: ${job.status}`;
-              
-              // Add details for failed checks
-              if (job.status === 'failure' && job.details) {
-                if (job.name === 'Chinese Check' && job.details.chineseFound === 'true') {
-                  summary += '\n  - Chinese characters detected in code or commits';
+
+              // Add details for all checks
+              if (job.details) {
+                if (job.name === 'Chinese Check') {
+                  if (job.details.chineseFound === 'true') {
+                    summary += '\n  - ❌ Chinese characters detected in code or commits';
+                  } else {
+                    summary += '\n  - ✅ No Chinese characters found';
+                  }
                 }
-                if (job.name === 'Style Check' && job.details.issuesFound === 'true') {
-                  summary += '\n  - Code style issues found';
-                  if (job.details.eslint === 'failed') summary += '\n    - ESLint issues';
-                  if (job.details.prettier === 'failed') summary += '\n    - Prettier formatting issues';
-                  if (job.details.python === 'failed') summary += '\n    - Python style issues';
-                  if (job.details.go === 'failed') summary += '\n    - Go style issues';
-                  if (job.details.rust === 'failed') summary += '\n    - Rust style issues';
-                  if (job.details.solidity === 'failed') summary += '\n    - Solidity style issues';
-                  if (job.details.yaml === 'failed') summary += '\n    - YAML/JSON style issues';
-                  if (job.details.markdown === 'failed') summary += '\n    - Markdown style issues';
+                
+                if (job.name === 'Style Check') {
+                  if (job.details.issuesFound === 'true') {
+                    summary += '\n  - ⚠️ Code style issues found:';
+                    if (job.details.eslint === 'failed') summary += '\n    - ESLint issues';
+                    if (job.details.prettier === 'failed') summary += '\n    - Prettier formatting issues';
+                    if (job.details.python === 'failed') summary += '\n    - Python style issues';
+                    if (job.details.go === 'failed') summary += '\n    - Go style issues';
+                    if (job.details.rust === 'failed') summary += '\n    - Rust style issues';
+                    if (job.details.solidity === 'failed') summary += '\n    - Solidity style issues';
+                    if (job.details.yaml === 'failed') summary += '\n    - YAML/JSON style issues';
+                    if (job.details.markdown === 'failed') summary += '\n    - Markdown style issues';
+                  } else {
+                    summary += '\n  - ✅ All style checks passed';
+                  }
+                }
+                
+                if (job.name === 'AI Code Review') {
+                  if (job.details.reviewPosted === 'true') {
+                    summary += `\n  - 🤖 AI review completed (${job.details.filesReviewed} files reviewed)`;
+                    if (job.details.summaryGenerated === 'true') {
+                      summary += '\n  - 📋 PR summary generated';
+                    }
+                  } else if (job.status === 'skipped') {
+                    summary += '\n  - ⏭️ AI review skipped (not a PR)';
+                  }
                 }
               }
-              
+
               summary += '\n';
             }
 

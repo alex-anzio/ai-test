@@ -1,0 +1,43 @@
+name: 'AI Code Review'
+description: 'Comprehensive AI-powered code review with PR summary and recommendations'
+inputs:
+  github-token:
+    description: 'GitHub token for API access'
+    required: true
+  openai-api-key:
+    description: 'OpenAI API key for AI analysis'
+    required: true
+  model:
+    description: 'OpenAI model to use'
+    required: false
+    default: 'gpt-4'
+  max-files:
+    description: 'Maximum number of files to review'
+    required: false
+    default: '10'
+  include-summary:
+    description: 'Whether to include PR summary'
+    required: false
+    default: 'true'
+  include-file-reviews:
+    description: 'Whether to include individual file reviews'
+    required: false
+    default: 'true'
+  review-scope:
+    description: 'Scope of review (changed-lines, full-file, context)'
+    required: false
+    default: 'changed-lines'
+  file-patterns:
+    description: 'File patterns to review (space-separated extensions)'
+    required: false
+    default: 'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml json md'
+outputs:
+  review-posted:
+    description: 'Whether review was successfully posted'
+  files-reviewed:
+    description: 'Number of files reviewed'
+  summary-generated:
+    description: 'Whether PR summary was generated'
+runs:
+  using: 'node20'
+  main: 'action.js'
