@@ -39,5 +39,29 @@ outputs:
   summary-generated:
     description: 'Whether PR summary was generated'
 runs:
-  using: 'node20'
-  main: 'action.js'
+  using: 'composite'
+  steps:
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+    
+    - name: Install dependencies
+      shell: bash
+      run: |
+        pip install requests PyGithub openai
+    
+    - name: Run AI Review
+      shell: bash
+      run: |
+        python ${{ github.action_path }}/action.py
+      env:
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_MAX_FILES: ${{ inputs.max-files }}
+        INPUT_INCLUDE_SUMMARY: ${{ inputs.include-summary }}
+        INPUT_INCLUDE_FILE_REVIEWS: ${{ inputs.include-file-reviews }}
+        INPUT_REVIEW_SCOPE: ${{ inputs.review-scope }}
+        INPUT_FILE_PATTERNS: ${{ inputs.file-patterns }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
