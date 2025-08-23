@@ -45,9 +45,16 @@ cd ai-test
 
 ### 2. Configure Secrets (Optional)
 
-For AI code review functionality, add these secrets to your repository:
+**For AI review functionality, add these secrets to your repository:**
 
-- `OPENAI_API_KEY`: Your OpenAI API key for AI code reviews
+- `OPENAI_API_KEY`: Your OpenAI API key for comprehensive AI code reviews and PR analysis
+
+**AI Review Features:**
+- Automatic PR summary generation with impact analysis
+- File-by-file code quality assessment
+- Security vulnerability detection
+- Performance optimization recommendations
+- Overall merge recommendation with quality scoring
 
 ### 3. Test Locally
 
@@ -90,14 +97,16 @@ Multi-language style enforcement:
 - flake8 for code quality
 - mypy for type checking (if configured)
 
-### 3. AI Code Review
+### 3. AI Code Review & PR Summary
 
-Intelligent code review using OpenAI:
+Comprehensive AI-powered code review with PR analysis:
 
-- 🤖 Analyzes code changes in pull requests
-- 🔍 Detects common issues and anti-patterns
-- 💡 Provides constructive feedback
-- 📝 Posts review comments automatically
+- 🤖 Generates detailed PR summaries with impact analysis
+- 🔍 File-by-file code quality review with specific recommendations
+- 📊 Overall assessment with merge recommendations and quality scoring
+- 🎯 Risk analysis and testing recommendations
+- 💡 Security, performance, and best practice suggestions
+- 📝 Automated comprehensive review comments
 
 ### 4. Summary Report
 
@@ -250,9 +259,11 @@ Test individual actions:
 - Verify file permissions
 
 **AI review not working:**
-- Verify `OPENAI_API_KEY` secret is set
-- Check API quota and permissions
-- Review network connectivity
+- Verify `OPENAI_API_KEY` secret is set and has sufficient quota
+- Check GitHub token has pull-requests write permissions
+- Ensure PR has actual file changes in supported formats
+- Monitor OpenAI API usage and rate limits
+- Check repository secrets configuration
 
 ### Debug Mode
 

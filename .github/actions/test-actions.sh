@@ -81,10 +81,14 @@ run_test "Chinese check with clean code" ".github/actions/chinese-check/check-ch
 # Test 4: Test style check action (should handle missing dependencies and style issues gracefully)
 run_test "Style check with comprehensive languages" ".github/actions/style-check/style-check.sh true true true true true true true 'js ts jsx tsx py go rs sol java kt swift rb php cpp c h cs yaml yml toml json xml html css scss sass md txt' .eslintrc.js .prettierrc" 1
 
-# Test 5: Validate YAML syntax of action files
+# Test 5: Test AI review action functionality
+run_test "AI review action test suite" "cd .github/actions/ai-review && node test-action.js" 0
+
+# Test 6: Validate YAML syntax of action files
 if command -v python3 &> /dev/null; then
     run_test "Chinese check action YAML is valid" "python3 -c 'import yaml; yaml.safe_load(open(\".github/actions/chinese-check/action.yml\"))'"
     run_test "Style check action YAML is valid" "python3 -c 'import yaml; yaml.safe_load(open(\".github/actions/style-check/action.yml\"))'"
+    run_test "AI review action YAML is valid" "python3 -c 'import yaml; yaml.safe_load(open(\".github/actions/ai-review/action.yml\"))'"
     run_test "Main workflow YAML is valid" "python3 -c 'import yaml; yaml.safe_load(open(\".github/workflows/code-review.yml\"))'"
 else
     echo -e "${YELLOW}⚠️ Skipping YAML validation (python3 not available)${NC}"
